@@ -73,6 +73,7 @@ def create_data_analysis_graph(
         ]
         plan_steps = [s for s in plan_steps if len(s) > 5][:8]  # Max 8 steps
 
+        # Return plan + the planner's AI message so the stream includes it
         return {
             "plan": plan_steps,
             "current_step": 0,

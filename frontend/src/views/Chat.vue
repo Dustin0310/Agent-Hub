@@ -14,7 +14,7 @@
     <div class="flex-1 flex flex-col min-w-0">
       <!-- Messages -->
       <div ref="messagesContainer" class="flex-1 overflow-y-auto px-8 py-6">
-        <div v-if="chatStore.messages.length === 0" class="flex items-center justify-center h-full">
+        <div v-if="chatStore.messages.length === 0 && !chatStore.streaming" class="flex items-center justify-center h-full">
           <div class="text-center">
             <div class="w-12 h-12 rounded-full bg-accent/10 flex items-center justify-center mx-auto mb-4">
               <Bot :size="24" class="text-accent" />
@@ -30,9 +30,20 @@
             :key="msg.id"
             :message="msg"
           />
-          <div v-if="chatStore.streaming" class="flex items-center gap-2 text-text-tertiary">
+          <!-- Streaming message with blinking cursor -->
+          <ChatMessage
+            v-if="chatStore.streamingMessage"
+            :message="chatStore.streamingMessage"
+            :streaming="true"
+          />
+          <!-- Thinking indicator (when streaming started but no content yet) -->
+          <div v-if="chatStore.streaming && !chatStore.streamingContent" class="flex items-center gap-2 text-text-tertiary">
             <div class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
             <span class="text-caption">Thinking...</span>
+          </div>
+          <!-- Error display -->
+          <div v-if="chatStore.streamingError" class="text-caption text-error px-4 py-2 bg-error/10 rounded-card">
+            {{ chatStore.streamingError }}
           </div>
         </div>
       </div>
@@ -171,6 +182,12 @@ function scrollToBottom() {
     messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight;
   }
 }
+
+// Auto-scroll during streaming
+watch(
+  () => chatStore.streamingContent,
+  () => nextTick(scrollToBottom)
+);
 
 watch(
   () => chatStore.messages.length,

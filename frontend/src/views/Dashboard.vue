@@ -33,7 +33,7 @@
         </button>
       </div>
 
-      <div v-if="recentAgents.length === 0" class="text-center py-20">
+      <div v-if="agentsStore.agents.length === 0" class="text-center py-20">
         <p class="text-text-secondary text-body mb-2">No agents yet</p>
         <p class="text-text-tertiary text-caption">Create your first agent from a template</p>
       </div>
@@ -65,12 +65,20 @@
 import { computed, onMounted, ref } from "vue";
 import { Bot } from "lucide-vue-next";
 import { useAgentsStore } from "@/stores/agents";
+import { statsApi, type Stats } from "@/api/stats";
 import StatCard from "@/components/dashboard/StatCard.vue";
 
 const agentsStore = useAgentsStore();
+const statsData = ref<Stats | null>(null);
 
-onMounted(() => {
+onMounted(async () => {
   agentsStore.fetchAgents();
+  try {
+    const { data } = await statsApi.getStats();
+    statsData.value = data;
+  } catch {
+    // Stats will show 0 if API fails
+  }
 });
 
 const currentDate = computed(() => {
@@ -83,10 +91,10 @@ const currentDate = computed(() => {
 });
 
 const stats = computed(() => [
-  { label: "AGENTS", value: agentsStore.agents.length },
-  { label: "TEMPLATES", value: 2 },
-  { label: "API KEYS", value: 0 },
-  { label: "CONVERSATIONS", value: 0 },
+  { label: "AGENTS", value: statsData.value?.agent_count ?? 0 },
+  { label: "TEMPLATES", value: statsData.value?.template_count ?? 0 },
+  { label: "API KEYS", value: statsData.value?.api_key_count ?? 0 },
+  { label: "CONVERSATIONS", value: statsData.value?.conversation_count ?? 0 },
 ]);
 
 const recentAgents = computed(() => agentsStore.agents.slice(0, 6));

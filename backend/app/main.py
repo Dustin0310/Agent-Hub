@@ -42,8 +42,9 @@ async def health():
 
 
 # Register routers
-from app.routers import api_keys, agent_templates, agents, conversations, chat, access_tokens, public_api
+from app.routers import api_keys, agent_templates, agents, conversations, chat, access_tokens, public_api, stats
 
+app.include_router(stats.router, prefix="/api", tags=["Stats"])
 app.include_router(api_keys.router, prefix="/api/api-keys", tags=["API Keys"])
 app.include_router(agent_templates.router, prefix="/api/agent-templates", tags=["Agent Templates"])
 app.include_router(agents.router, prefix="/api/agents", tags=["Agents"])

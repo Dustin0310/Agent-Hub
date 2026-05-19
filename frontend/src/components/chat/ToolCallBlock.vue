@@ -6,36 +6,47 @@
     >
       <ChevronRight :size="12" :class="{ 'rotate-90': expanded }" class="transition-transform duration-150" />
       <Zap :size="12" />
-      <span class="font-medium">{{ name }}</span>
-      <span v-if="duration" class="text-text-tertiary ml-1">{{ duration }}ms</span>
+      <span class="font-medium">{{ toolName }}</span>
     </button>
     <div v-if="expanded" class="space-y-2 mt-2">
-      <!-- Arguments -->
-      <div v-if="arguments" class="bg-base-elevated rounded-sharp p-3">
+      <!-- Tool Arguments -->
+      <div v-if="toolArgs" class="bg-base-elevated rounded-sharp p-3">
         <p class="text-overline text-text-tertiary mb-1">INPUT</p>
-        <pre class="text-caption text-text-secondary font-mono whitespace-pre-wrap text-xs overflow-x-auto">{{ formatJSON(arguments) }}</pre>
+        <pre class="text-caption text-text-secondary font-mono whitespace-pre-wrap text-xs overflow-x-auto">{{ formatJSON(toolArgs) }}</pre>
       </div>
-      <!-- Result -->
-      <div v-if="result" class="bg-base-elevated rounded-sharp p-3">
+      <!-- Tool Result -->
+      <div v-if="message.content" class="bg-base-elevated rounded-sharp p-3">
         <p class="text-overline text-text-tertiary mb-1">OUTPUT</p>
-        <pre class="text-caption text-text-secondary font-mono whitespace-pre-wrap text-xs overflow-x-auto">{{ formatJSON(result) }}</pre>
+        <pre class="text-caption text-text-secondary font-mono whitespace-pre-wrap text-xs overflow-x-auto">{{ formatJSON(message.content) }}</pre>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed } from "vue";
 import { ChevronRight, Zap } from "lucide-vue-next";
+import type { Message } from "@/api/chat";
 
-defineProps<{
-  name: string;
-  arguments?: string;
-  result?: string;
-  duration?: number;
+const props = defineProps<{
+  message: Message;
 }>();
 
 const expanded = ref(false);
+
+const toolName = computed(() => {
+  if (props.message.tool_calls && props.message.tool_calls.length > 0) {
+    return props.message.tool_calls[0].name;
+  }
+  return "Tool Call";
+});
+
+const toolArgs = computed(() => {
+  if (props.message.tool_calls && props.message.tool_calls.length > 0) {
+    return props.message.tool_calls[0].arguments;
+  }
+  return undefined;
+});
 
 function formatJSON(str: string | undefined): string {
   if (!str) return "";

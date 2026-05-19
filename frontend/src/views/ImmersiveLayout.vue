@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-screen w-screen overflow-hidden bg-base">
     <FloatingNav />
-    <main class="flex-1 overflow-hidden ml-12">
+    <main class="flex-1 overflow-y-auto ml-12">
       <router-view />
     </main>
     <BrandMark />
