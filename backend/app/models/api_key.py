@@ -13,6 +13,7 @@ class LLMApiKey(Base):
     encrypted_key = Column(Text, nullable=False)
     base_url = Column(String(500), nullable=True)
     model_name = Column(String(100), nullable=False)
+    key_type = Column(String(20), nullable=False, default="chat")  # chat / embedding
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, server_default=func.now())
 

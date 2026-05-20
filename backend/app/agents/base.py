@@ -16,6 +16,7 @@ def build_agent_graph(
     enabled_tools: list[str],
     enabled_skills: list[str],
     domain: str = "",
+    db_connections: Optional[list[dict]] = None,
 ):
     """Build a LangGraph StateGraph based on execution pattern and domain.
 
@@ -31,6 +32,7 @@ def build_agent_graph(
                 base_url=base_url,
                 model_name=model_name,
                 enabled_tools=enabled_tools or None,
+                db_connections=db_connections,
             )
         except Exception:
             pass  # Fall back to generic
@@ -44,7 +46,7 @@ def build_agent_graph(
     )
 
     # Collect all available tools
-    all_tools = _collect_tools(enabled_tools)
+    all_tools = _collect_tools(enabled_tools, db_connections=db_connections)
 
     if execution_pattern == "planner_executor":
         return _build_planner_executor(llm, system_prompt, all_tools)
@@ -54,7 +56,7 @@ def build_agent_graph(
         return _build_react(llm, system_prompt, all_tools)
 
 
-def _collect_tools(enabled_tools: list[str]) -> list:
+def _collect_tools(enabled_tools: list[str], db_connections: Optional[list[dict]] = None) -> list:
     """Collect tools from all domains and shared modules."""
     tool_map = {}
 
@@ -66,10 +68,14 @@ def _collect_tools(enabled_tools: list[str]) -> list:
     except ImportError:
         pass
 
-    # Data analysis tools
+    # Data analysis tools - use dynamic tool factory with db_connections
+    db_connections = db_connections or []
     try:
-        from app.agents.domains.data_analysis.tools.database_query import TOOLS as da_tools
-        for t in da_tools:
+        from app.agents.domains.data_analysis.tools.database_query import create_database_query_tool, STATIC_TOOLS
+        if db_connections:
+            db_query_tool = create_database_query_tool(db_connections)
+            tool_map[db_query_tool.name] = db_query_tool
+        for t in STATIC_TOOLS:
             tool_map[t.name] = t
     except ImportError:
         pass

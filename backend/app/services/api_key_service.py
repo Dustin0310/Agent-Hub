@@ -24,8 +24,11 @@ def mask_key(api_key: str) -> str:
     return api_key[:4] + "****" + api_key[-4:]
 
 
-def list_api_keys(db: Session) -> list[LLMApiKey]:
-    return db.query(LLMApiKey).order_by(LLMApiKey.created_at.desc()).all()
+def list_api_keys(db: Session, key_type: str | None = None) -> list[LLMApiKey]:
+    query = db.query(LLMApiKey)
+    if key_type:
+        query = query.filter(LLMApiKey.key_type == key_type)
+    return query.order_by(LLMApiKey.created_at.desc()).all()
 
 
 def create_api_key(db: Session, data: ApiKeyCreate) -> LLMApiKey:
@@ -35,6 +38,7 @@ def create_api_key(db: Session, data: ApiKeyCreate) -> LLMApiKey:
         encrypted_key=encrypt_key(data.api_key),
         base_url=data.base_url,
         model_name=data.model_name,
+        key_type=data.key_type,
     )
     db.add(key)
     db.commit()
@@ -58,18 +62,29 @@ def update_api_key(db: Session, key_id: int, data: ApiKeyUpdate) -> LLMApiKey | 
         key.model_name = data.model_name
     if data.is_active is not None:
         key.is_active = data.is_active
+    if data.key_type is not None:
+        key.key_type = data.key_type
     db.commit()
     db.refresh(key)
     return key
 
 
-def delete_api_key(db: Session, key_id: int) -> bool:
+def delete_api_key(db: Session, key_id: int) -> tuple[bool, str]:
+    """Delete an API key. Returns (success, message)."""
     key = db.query(LLMApiKey).filter(LLMApiKey.id == key_id).first()
     if not key:
-        return False
+        return False, "API Key not found"
+
+    # Check if any agents are using this key
+    from app.models.agent import Agent
+    agents_using = db.query(Agent).filter(Agent.api_key_id == key_id).all()
+    if agents_using:
+        agent_names = ", ".join(a.name for a in agents_using)
+        return False, f"该密钥正在被以下智能体使用: {agent_names}，请先修改或删除相关智能体"
+
     db.delete(key)
     db.commit()
-    return True
+    return True, "ok"
 
 
 def get_decrypted_key(db: Session, key_id: int) -> str | None:

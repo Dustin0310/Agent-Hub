@@ -41,7 +41,7 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
 import { useRouter, useRoute } from "vue-router";
-import { LayoutDashboard, Blocks, Bot, Settings } from "lucide-vue-next";
+import { LayoutDashboard, Blocks, Bot, BookOpen, Database, Settings } from "lucide-vue-next";
 import NavItem from "./NavItem.vue";
 
 const router = useRouter();
@@ -52,11 +52,15 @@ const navItems = [
   { icon: LayoutDashboard, label: "Overview", path: "/" },
   { icon: Blocks, label: "Templates", path: "/templates" },
   { icon: Bot, label: "Agents", path: "/agents" },
+  { icon: BookOpen, label: "Knowledge", path: "/knowledge" },
+  { icon: Database, label: "Databases", path: "/databases" },
 ];
 
 const currentRoute = computed(() => {
   const p = route.path;
   if (p.startsWith("/agents")) return "/agents";
+  if (p.startsWith("/knowledge")) return "/knowledge";
+  if (p.startsWith("/databases")) return "/databases";
   if (p.startsWith("/api-keys")) return "/api-keys";
   return p;
 });

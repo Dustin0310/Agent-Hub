@@ -1,8 +1,17 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import logging
+import time
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.database import SessionLocal
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger("agenthub")
 
 settings = get_settings()
 
@@ -36,15 +45,32 @@ app.add_middleware(
 )
 
 
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start = time.time()
+    logger.info(f">> {request.method} {request.url.path}")
+    try:
+        response = await call_next(request)
+        elapsed = time.time() - start
+        logger.info(f"<< {request.method} {request.url.path} {response.status_code} ({elapsed:.3f}s)")
+        return response
+    except Exception as e:
+        elapsed = time.time() - start
+        logger.error(f"<< {request.method} {request.url.path} ERROR ({elapsed:.3f}s): {e}")
+        raise
+
+
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "app": settings.APP_NAME}
 
 
 # Register routers
-from app.routers import api_keys, agent_templates, agents, conversations, chat, access_tokens, public_api, stats
+from app.routers import api_keys, agent_templates, agents, conversations, chat, access_tokens, public_api, stats, knowledge_bases, databases
 
 app.include_router(stats.router, prefix="/api", tags=["Stats"])
+app.include_router(knowledge_bases.router, prefix="/api/knowledge-bases", tags=["Knowledge Bases"])
+app.include_router(databases.router, prefix="/api/databases", tags=["Databases"])
 app.include_router(api_keys.router, prefix="/api/api-keys", tags=["API Keys"])
 app.include_router(agent_templates.router, prefix="/api/agent-templates", tags=["Agent Templates"])
 app.include_router(agents.router, prefix="/api/agents", tags=["Agents"])

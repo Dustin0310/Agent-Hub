@@ -30,20 +30,61 @@
             :key="msg.id"
             :message="msg"
           />
+          <!-- Stream steps (stages & tool calls) -->
+          <div v-if="chatStore.streaming && chatStore.streamSteps.length > 0" class="space-y-1.5">
+            <template v-for="(step, idx) in chatStore.streamSteps" :key="idx">
+              <!-- Stage step -->
+              <div v-if="step.type === 'stage'" class="flex items-center gap-2">
+                <div
+                  class="w-1.5 h-1.5 rounded-full"
+                  :class="idx === chatStore.streamSteps.length - 1 && !chatStore.streamingContent ? 'bg-accent animate-pulse' : 'bg-accent/40'"
+                />
+                <span
+                  class="text-caption"
+                  :class="idx === chatStore.streamSteps.length - 1 && !chatStore.streamingContent ? 'text-accent' : 'text-text-tertiary'"
+                >{{ step.label }}</span>
+              </div>
+              <!-- Tool call step -->
+              <div v-else-if="step.type === 'tool_call'" class="flex items-center gap-2 pl-4">
+                <Zap :size="12" class="text-accent/60 shrink-0" />
+                <span class="text-caption text-text-secondary">
+                  调用工具: <span class="text-accent/80 font-medium">{{ step.toolName }}</span>
+                </span>
+              </div>
+              <!-- Tool result step -->
+              <div v-else-if="step.type === 'tool_result'" class="flex items-center gap-2 pl-4">
+                <CheckCircle :size="12" class="text-green-500/60 shrink-0" />
+                <span class="text-caption text-text-tertiary">
+                  工具结果: <span class="text-text-secondary">{{ step.toolName }}</span>
+                </span>
+              </div>
+            </template>
+          </div>
           <!-- Streaming message with blinking cursor -->
           <ChatMessage
             v-if="chatStore.streamingMessage"
             :message="chatStore.streamingMessage"
             :streaming="true"
           />
-          <!-- Thinking indicator (when streaming started but no content yet) -->
-          <div v-if="chatStore.streaming && !chatStore.streamingContent" class="flex items-center gap-2 text-text-tertiary">
+          <!-- Thinking indicator (when streaming started but no content and no steps yet) -->
+          <div v-if="chatStore.streaming && !chatStore.streamingContent && chatStore.streamSteps.length === 0" class="flex items-center gap-2 text-text-tertiary">
             <div class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-            <span class="text-caption">Thinking...</span>
+            <span class="text-caption">思考中...</span>
           </div>
           <!-- Error display -->
-          <div v-if="chatStore.streamingError" class="text-caption text-error px-4 py-2 bg-error/10 rounded-card">
-            {{ chatStore.streamingError }}
+          <div v-if="chatStore.streamingError" class="px-4 py-3 bg-error/10 border border-error/20 rounded-card">
+            <div class="flex items-start gap-2">
+              <AlertCircle :size="16" class="text-error shrink-0 mt-0.5" />
+              <div>
+                <p class="text-caption text-error font-medium">{{ chatStore.streamingError }}</p>
+                <p v-if="chatStore.streamingError.includes('API Key')" class="text-caption text-text-tertiary mt-1">
+                  请前往 <router-link to="/api-keys" class="text-accent hover:underline">模型配置</router-link> 检查并测试密钥
+                </p>
+                <p v-else-if="chatStore.streamingError.includes('模型')" class="text-caption text-text-tertiary mt-1">
+                  请前往 <router-link to="/api-keys" class="text-accent hover:underline">模型配置</router-link> 修改模型名称
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -51,7 +92,9 @@
       <!-- Input -->
       <ChatInput
         :disabled="chatStore.streaming"
+        :is-streaming="chatStore.streaming"
         @send="handleSend"
+        @stop="handleStop"
       />
     </div>
 
@@ -107,9 +150,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick } from "vue";
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from "vue";
 import { useRoute } from "vue-router";
-import { Bot, X, PanelRight } from "lucide-vue-next";
+import { Bot, X, PanelRight, Zap, CheckCircle, AlertCircle } from "lucide-vue-next";
 import { useChatStore } from "@/stores/chat";
 import { useAgentsStore } from "@/stores/agents";
 import ChatSidebar from "@/components/chat/ChatSidebar.vue";
@@ -130,12 +173,18 @@ const currentAgent = computed(() =>
 );
 
 onMounted(async () => {
+  console.log("[Chat] onMounted, agentId:", agentId.value, "streaming:", chatStore.streaming);
   await agentsStore.fetchAgents();
   await chatStore.fetchConversations(agentId.value);
   if (chatStore.conversations.length > 0) {
     activeConversationId.value = chatStore.conversations[0].id;
     await chatStore.fetchMessages(chatStore.conversations[0].id);
   }
+});
+
+onBeforeUnmount(() => {
+  console.log("[Chat] onBeforeUnmount, streaming:", chatStore.streaming, "abortController:", !!chatStore.abortController);
+  chatStore.reset();
 });
 
 async function handleNewChat() {
@@ -175,6 +224,10 @@ async function handleSend(content: string) {
     await nextTick();
     scrollToBottom();
   }
+}
+
+function handleStop() {
+  chatStore.stopStreaming();
 }
 
 function scrollToBottom() {

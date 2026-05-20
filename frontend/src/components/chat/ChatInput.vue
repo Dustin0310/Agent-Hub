@@ -14,7 +14,17 @@
           @input="autoResize"
         />
       </div>
+      <!-- Stop button (visible during streaming) -->
       <button
+        v-if="isStreaming"
+        class="w-10 h-10 rounded-full border border-subtle bg-base-surface flex items-center justify-center shrink-0 transition-all duration-150 ease-default hover:bg-base-elevated cursor-pointer"
+        @click="$emit('stop')"
+      >
+        <Square :size="16" class="text-text-primary" />
+      </button>
+      <!-- Send button (visible when not streaming) -->
+      <button
+        v-else
         class="w-10 h-10 rounded-full gold-gradient flex items-center justify-center shrink-0 transition-all duration-150 ease-default"
         :class="[
           inputText.trim() && !disabled
@@ -32,14 +42,16 @@
 
 <script setup lang="ts">
 import { ref, nextTick } from "vue";
-import { Send } from "lucide-vue-next";
+import { Send, Square } from "lucide-vue-next";
 
 defineProps<{
   disabled?: boolean;
+  isStreaming?: boolean;
 }>();
 
 const emit = defineEmits<{
   send: [content: string];
+  stop: [];
 }>();
 
 const inputText = ref("");

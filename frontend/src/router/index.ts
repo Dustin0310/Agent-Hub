@@ -37,6 +37,16 @@ const routes: RouteRecordRaw[] = [
         component: () => import("@/views/Chat.vue"),
       },
       {
+        path: "knowledge",
+        name: "KnowledgeBases",
+        component: () => import("@/views/KnowledgeBases.vue"),
+      },
+      {
+        path: "databases",
+        name: "Databases",
+        component: () => import("@/views/Databases.vue"),
+      },
+      {
         path: "api-keys",
         name: "ApiKeys",
         component: () => import("@/views/ApiKeys.vue"),
@@ -48,6 +58,18 @@ const routes: RouteRecordRaw[] = [
 const router = createRouter({
   history: createWebHistory(),
   routes,
+});
+
+router.beforeEach((to, from) => {
+  console.log(`[Router] Navigate: ${from.fullPath} -> ${to.fullPath}`);
+});
+
+router.afterEach((to) => {
+  console.log(`[Router] Arrived: ${to.fullPath}`);
+});
+
+router.onError((error) => {
+  console.error("[Router Error]", error);
 });
 
 export default router;

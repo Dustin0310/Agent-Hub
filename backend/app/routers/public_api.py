@@ -113,43 +113,49 @@ async def chat_completions(
         import json, time as _time
         def event_generator():
             for chunk in chat_service.stream_chat(db, conv.id, content):
-                if chunk.startswith("data: "):
-                    data_str = chunk[6:].strip()
-                    if data_str == "[DONE]":
-                        yield "data: [DONE]\n\n"
+                # stream_chat yields plain JSON strings or "[DONE]"
+                if chunk == "[DONE]":
+                    yield "data: [DONE]\n\n"
+                    continue
+                try:
+                    data = json.loads(chunk)
+                    if "error" in data:
                         continue
-                    try:
-                        data = json.loads(data_str)
-                        delta_content = data.get("content", "")
-                        chunk_resp = {
-                            "id": f"chatcmpl-{conv.id}",
-                            "object": "chat.completion.chunk",
-                            "created": int(_time.time()),
-                            "model": agent.name,
-                            "choices": [{
-                                "index": 0,
-                                "delta": {"content": delta_content},
-                                "finish_reason": None,
-                            }],
-                        }
-                        yield f"data: {json.dumps(chunk_resp)}\n\n"
-                    except json.JSONDecodeError:
+                    # Only forward content events, skip stage/tool events
+                    if data.get("type") in ("stage", "tool_call", "tool_result"):
                         continue
+                    delta_content = data.get("content", "")
+                    if not delta_content:
+                        continue
+                    chunk_resp = {
+                        "id": f"chatcmpl-{conv.id}",
+                        "object": "chat.completion.chunk",
+                        "created": int(_time.time()),
+                        "model": agent.name,
+                        "choices": [{
+                            "index": 0,
+                            "delta": {"content": delta_content},
+                            "finish_reason": None,
+                        }],
+                    }
+                    yield f"data: {json.dumps(chunk_resp, ensure_ascii=False)}\n\n"
+                except json.JSONDecodeError:
+                    continue
         return EventSourceResponse(event_generator())
     else:
         # 非流式 — 收集完整响应
         full_content = ""
         for chunk in chat_service.stream_chat(db, conv.id, content):
-            if chunk.startswith("data: "):
-                data_str = chunk[6:].strip()
-                if data_str == "[DONE]":
-                    break
-                try:
-                    import json
-                    data = json.loads(data_str)
-                    full_content += data.get("content", "")
-                except json.JSONDecodeError:
+            if chunk == "[DONE]":
+                break
+            try:
+                import json
+                data = json.loads(chunk)
+                if data.get("type") in ("stage", "tool_call", "tool_result"):
                     continue
+                full_content += data.get("content", "")
+            except json.JSONDecodeError:
+                continue
 
         import time as _time, uuid
         return ChatCompletionResponse(

@@ -29,10 +29,11 @@ def create_data_analysis_graph(
     base_url: str | None = None,
     model_name: str = "gpt-4o-mini",
     enabled_tools: list[str] | None = None,
+    db_connections: list[dict] | None = None,
 ):
     """Create a Planner-Executor LangGraph for data analysis."""
 
-    tools = get_all_tools(enabled_tools)
+    tools = get_all_tools(enabled_tools, db_connections=db_connections)
     tool_node = ToolNode(tools)
 
     llm = ChatOpenAI(

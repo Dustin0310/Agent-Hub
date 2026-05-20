@@ -51,9 +51,9 @@
               <label class="text-overline text-text-tertiary tracking-widest block mb-2">API KEY</label>
               <select v-model="form.api_key_id" class="input-luxury w-full">
                 <option :value="null" disabled>Select an API key</option>
-                <option v-for="k in apiKeyStore.keys" :key="k.id" :value="k.id">{{ k.name }} ({{ k.provider }})</option>
+                <option v-for="k in apiKeyStore.chatKeys" :key="k.id" :value="k.id">{{ k.name }} ({{ k.provider }})</option>
               </select>
-              <p v-if="apiKeyStore.keys.length === 0" class="text-caption text-warning mt-2">
+              <p v-if="apiKeyStore.chatKeys.length === 0" class="text-caption text-warning mt-2">
                 No API keys available. <router-link to="/api-keys" class="text-accent hover:underline">Add one first</router-link>
               </p>
             </div>
@@ -142,20 +142,92 @@
           </div>
         </div>
 
-        <!-- Step 4: Resources (Coming Soon) -->
+        <!-- Step 4: Resources -->
         <div v-if="currentStep === 3">
           <h2 class="text-h2 text-text-primary mb-6">Linked Resources</h2>
           <div class="space-y-5">
-            <div
-              v-for="resource in resources"
-              :key="resource.name"
-              class="bg-base-surface border-subtle rounded-card p-5 flex items-center justify-between"
-            >
-              <div>
-                <p class="text-body text-text-primary">{{ resource.name }}</p>
-                <p class="text-overline text-text-tertiary mt-1">{{ resource.description }}</p>
+            <!-- Knowledge Bases -->
+            <div>
+              <label class="text-overline text-text-tertiary tracking-widest block mb-3">KNOWLEDGE BASES</label>
+              <p class="text-caption text-text-secondary mb-3">Select knowledge bases for RAG-powered retrieval</p>
+              <div v-if="kbStore.knowledgeBases.length === 0" class="text-caption text-text-tertiary">
+                No knowledge bases available. <router-link to="/knowledge" class="text-accent hover:underline">Create one first</router-link>
               </div>
-              <span class="px-3 py-1 rounded-sharp bg-base-elevated text-overline text-text-tertiary">Coming Soon</span>
+              <div v-else class="space-y-2">
+                <div
+                  v-for="kb in kbStore.knowledgeBases"
+                  :key="kb.id"
+                  class="flex items-center justify-between bg-base-surface border-subtle rounded-card px-5 py-3 cursor-pointer transition-all duration-150"
+                  :class="form.knowledge_base_ids.includes(kb.id) ? 'border-accent/50 bg-accent/5' : 'hover:bg-base-hover'"
+                  @click="toggleKnowledgeBase(kb.id)"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-4 h-4 rounded border-2 flex items-center justify-center transition-all"
+                      :class="form.knowledge_base_ids.includes(kb.id) ? 'border-accent bg-accent' : 'border-text-tertiary'">
+                      <Check v-if="form.knowledge_base_ids.includes(kb.id)" :size="10" class="text-base" />
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-body text-text-primary truncate">{{ kb.name }}</p>
+                      <div class="flex items-center gap-3 text-overline text-text-tertiary mt-0.5">
+                        <span>{{ kb.document_count }} docs</span>
+                        <span>{{ kb.total_chunks }} chunks</span>
+                        <span>{{ kb.chunk_strategy === 'sliding_window' ? 'Sliding' : 'Fixed' }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Databases -->
+            <div class="border-t border-subtle pt-5">
+              <label class="text-overline text-text-tertiary tracking-widest block mb-3">DATABASES</label>
+              <p class="text-caption text-text-secondary mb-3">Select databases the agent can query</p>
+              <div v-if="dbStore.databases.length === 0" class="text-caption text-text-tertiary">
+                No databases available. <router-link to="/databases" class="text-accent hover:underline">Add one first</router-link>
+              </div>
+              <div v-else class="space-y-2">
+                <div
+                  v-for="db in dbStore.databases"
+                  :key="db.id"
+                  class="flex items-center justify-between bg-base-surface border-subtle rounded-card px-5 py-3 cursor-pointer transition-all duration-150"
+                  :class="form.database_ids.includes(db.id) ? 'border-accent/50 bg-accent/5' : 'hover:bg-base-hover'"
+                  @click="toggleDatabase(db.id)"
+                >
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-4 h-4 rounded border-2 flex items-center justify-center transition-all"
+                      :class="form.database_ids.includes(db.id) ? 'border-accent bg-accent' : 'border-text-tertiary'">
+                      <Check v-if="form.database_ids.includes(db.id)" :size="10" class="text-base" />
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-body text-text-primary truncate">{{ db.name }}</p>
+                      <div class="flex items-center gap-3 text-overline text-text-tertiary mt-0.5">
+                        <span class="uppercase">{{ db.db_type }}</span>
+                        <span>{{ db.host || 'local' }}:{{ db.port || (db.db_type === 'mysql' ? 3306 : db.db_type === 'postgresql' ? 5432 : '-') }}</span>
+                        <span>{{ db.database_name }}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Other resources (Coming Soon) -->
+            <div class="border-t border-subtle pt-5">
+              <label class="text-overline text-text-tertiary tracking-widest block mb-3">OTHER RESOURCES</label>
+              <div class="space-y-3">
+                <div
+                  v-for="resource in otherResources"
+                  :key="resource.name"
+                  class="bg-base-surface border-subtle rounded-card p-4 flex items-center justify-between opacity-50"
+                >
+                  <div>
+                    <p class="text-body text-text-primary">{{ resource.name }}</p>
+                    <p class="text-overline text-text-tertiary mt-0.5">{{ resource.description }}</p>
+                  </div>
+                  <span class="px-3 py-1 rounded-sharp bg-base-elevated text-overline text-text-tertiary">Coming Soon</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -191,12 +263,16 @@ import { Check } from "lucide-vue-next";
 import { useAgentTemplatesStore } from "@/stores/agentTemplates";
 import { useApiKeysStore } from "@/stores/apiKeys";
 import { useAgentsStore } from "@/stores/agents";
+import { useKnowledgeBasesStore } from "@/stores/knowledgeBases";
+import { useDatabasesStore } from "@/stores/databases";
 
 const route = useRoute();
 const router = useRouter();
 const templateStore = useAgentTemplatesStore();
 const apiKeyStore = useApiKeysStore();
 const agentsStore = useAgentsStore();
+const kbStore = useKnowledgeBasesStore();
+const dbStore = useDatabasesStore();
 
 const isEdit = computed(() => route.name === "AgentEdit");
 const currentStep = ref(0);
@@ -209,11 +285,11 @@ const form = ref({
   custom_prompt: "",
   enabled_skills: [] as string[],
   enabled_tools: [] as string[],
+  knowledge_base_ids: [] as number[],
+  database_ids: [] as number[],
 });
 
-const resources = [
-  { name: "Knowledge Base", description: "RAG-powered knowledge retrieval" },
-  { name: "Database", description: "Queryable databases for the agent" },
+const otherResources = [
   { name: "Business Knowledge", description: "Domain-specific business rules" },
   { name: "Semantic Model", description: "Metric definitions and calculations" },
 ];
@@ -223,7 +299,6 @@ const selectedTemplate = computed(() =>
 );
 
 async function initFromRoute() {
-  // Reset form for create mode
   if (!isEdit.value) {
     form.value = {
       name: "",
@@ -232,6 +307,8 @@ async function initFromRoute() {
       custom_prompt: "",
       enabled_skills: [],
       enabled_tools: [],
+      knowledge_base_ids: [],
+      database_ids: [],
     };
     currentStep.value = 0;
   }
@@ -240,6 +317,8 @@ async function initFromRoute() {
     templateStore.fetchTemplates(),
     apiKeyStore.fetchKeys(),
     agentsStore.fetchAgents(),
+    kbStore.fetchKnowledgeBases(),
+    dbStore.fetchDatabases(),
   ]);
 
   if (isEdit.value && route.params.id) {
@@ -252,6 +331,8 @@ async function initFromRoute() {
         custom_prompt: agent.custom_prompt || "",
         enabled_skills: agent.enabled_skills || [],
         enabled_tools: agent.enabled_tools || [],
+        knowledge_base_ids: agent.knowledge_base_ids || [],
+        database_ids: agent.database_ids || [],
       };
     }
   }
@@ -301,6 +382,18 @@ function toggleTool(id: string) {
   const idx = form.value.enabled_tools.indexOf(id);
   if (idx >= 0) form.value.enabled_tools.splice(idx, 1);
   else form.value.enabled_tools.push(id);
+}
+
+function toggleKnowledgeBase(id: number) {
+  const idx = form.value.knowledge_base_ids.indexOf(id);
+  if (idx >= 0) form.value.knowledge_base_ids.splice(idx, 1);
+  else form.value.knowledge_base_ids.push(id);
+}
+
+function toggleDatabase(id: number) {
+  const idx = form.value.database_ids.indexOf(id);
+  if (idx >= 0) form.value.database_ids.splice(idx, 1);
+  else form.value.database_ids.push(id);
 }
 
 async function handleSubmit() {

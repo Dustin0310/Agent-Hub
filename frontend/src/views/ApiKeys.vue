@@ -6,42 +6,76 @@
       <h1 class="font-display text-display text-text-primary">Configuration</h1>
     </header>
 
-    <!-- Tabs -->
-    <div class="px-12 mb-6">
+    <!-- Primary Tabs -->
+    <div class="px-12 mb-2">
       <div class="flex gap-1 border-b border-subtle">
         <button
-          v-for="tab in tabs"
+          v-for="tab in primaryTabs"
           :key="tab.key"
           class="px-5 py-3 text-caption tracking-wide transition-all duration-150 border-b-2 -mb-px"
-          :class="activeTab === tab.key
+          :class="activePrimary === tab.key
             ? 'border-accent text-accent'
             : 'border-transparent text-text-tertiary hover:text-text-secondary'"
-          @click="activeTab = tab.key"
+          @click="activePrimary = tab.key"
         >
           {{ tab.label }}
         </button>
       </div>
     </div>
 
-    <!-- LLM Keys Tab -->
-    <section v-if="activeTab === 'llm'" class="px-12 pb-12">
+    <!-- Model Config Sub-tabs -->
+    <div v-if="activePrimary === 'model'" class="px-12 mb-6">
+      <div class="flex gap-4 mt-4">
+        <button
+          v-for="sub in modelSubTabs"
+          :key="sub.key"
+          class="px-4 py-2 rounded-sharp text-caption transition-all duration-150"
+          :class="activeModelSub === sub.key
+            ? 'bg-accent/20 text-accent border border-accent/50'
+            : 'bg-base-elevated text-text-tertiary border border-transparent hover:text-text-secondary'"
+          @click="activeModelSub = sub.key"
+        >
+          {{ sub.label }}
+        </button>
+      </div>
+    </div>
+
+    <!-- API Management Sub-tabs -->
+    <div v-if="activePrimary === 'api'" class="px-12 mb-6">
+      <div class="flex gap-4 mt-4">
+        <button
+          v-for="sub in apiSubTabs"
+          :key="sub.key"
+          class="px-4 py-2 rounded-sharp text-caption transition-all duration-150"
+          :class="activeApiSub === sub.key
+            ? 'bg-accent/20 text-accent border border-accent/50'
+            : 'bg-base-elevated text-text-tertiary border border-transparent hover:text-text-secondary'"
+          @click="activeApiSub = sub.key"
+        >
+          {{ sub.label }}
+        </button>
+      </div>
+    </div>
+
+    <!-- ── Chat Models Tab ── -->
+    <section v-if="activePrimary === 'model' && activeModelSub === 'chat'" class="px-12 pb-12">
       <div class="flex items-center justify-between mb-6">
         <p class="text-body text-text-secondary">LLM provider keys used by agents to call AI models</p>
-        <button class="btn-gold" @click="showLlmModal = true">+ Add LLM Key</button>
+        <button class="btn-gold" @click="openModal('chat')">+ Add Chat Model</button>
       </div>
 
       <div v-if="apiKeyStore.loading" class="text-center py-20">
         <p class="text-text-secondary text-body">Loading...</p>
       </div>
 
-      <div v-else-if="apiKeyStore.keys.length === 0" class="text-center py-20">
-        <p class="text-text-secondary text-body mb-2">No LLM keys configured</p>
+      <div v-else-if="apiKeyStore.chatKeys.length === 0" class="text-center py-20">
+        <p class="text-text-secondary text-body mb-2">No chat models configured</p>
         <p class="text-text-tertiary text-caption">Add an API key to start using agents</p>
       </div>
 
       <div v-else class="bg-base-surface border-subtle rounded-card overflow-hidden">
         <div
-          v-for="(key, index) in apiKeyStore.keys"
+          v-for="(key, index) in apiKeyStore.chatKeys"
           :key="key.id"
           class="flex items-center px-6 py-4 transition-colors duration-150 ease-default hover:bg-base-hover"
           :class="{ 'border-t border-subtle': index > 0 }"
@@ -59,7 +93,16 @@
             <div class="w-1.5 h-1.5 rounded-full" :class="key.is_active ? 'bg-success' : 'bg-text-tertiary'" />
           </div>
           <div class="flex items-center gap-1 ml-4 shrink-0">
-            <button class="p-2 text-text-tertiary hover:text-error transition-colors" @click="handleDeleteLlmKey(key.id)">
+            <button
+              class="p-2 text-text-tertiary hover:text-accent transition-colors disabled:opacity-50"
+              :disabled="testingKeyId === key.id"
+              @click="handleTestKey(key.id)"
+              title="测试连通性"
+            >
+              <Loader2 v-if="testingKeyId === key.id" :size="16" class="animate-spin" />
+              <Wifi v-else :size="16" />
+            </button>
+            <button class="p-2 text-text-tertiary hover:text-error transition-colors" @click="handleDeleteKey(key.id)">
               <Trash2 :size="16" />
             </button>
           </div>
@@ -67,8 +110,61 @@
       </div>
     </section>
 
-    <!-- Access Tokens Tab -->
-    <section v-if="activeTab === 'tokens'" class="px-12 pb-12">
+    <!-- ── Embedding Models Tab ── -->
+    <section v-if="activePrimary === 'model' && activeModelSub === 'embedding'" class="px-12 pb-12">
+      <div class="flex items-center justify-between mb-6">
+        <p class="text-body text-text-secondary">Embedding model keys used by knowledge bases for vector generation</p>
+        <button class="btn-gold" @click="openModal('embedding')">+ Add Embedding Model</button>
+      </div>
+
+      <div v-if="apiKeyStore.loading" class="text-center py-20">
+        <p class="text-text-secondary text-body">Loading...</p>
+      </div>
+
+      <div v-else-if="apiKeyStore.embeddingKeys.length === 0" class="text-center py-20">
+        <p class="text-text-secondary text-body mb-2">No embedding models configured</p>
+        <p class="text-text-tertiary text-caption">Add an embedding model to enable knowledge base vectorization</p>
+      </div>
+
+      <div v-else class="bg-base-surface border-subtle rounded-card overflow-hidden">
+        <div
+          v-for="(key, index) in apiKeyStore.embeddingKeys"
+          :key="key.id"
+          class="flex items-center px-6 py-4 transition-colors duration-150 ease-default hover:bg-base-hover"
+          :class="{ 'border-t border-subtle': index > 0 }"
+        >
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-3">
+              <Layers :size="16" class="text-accent shrink-0" />
+              <h3 class="text-body text-text-primary font-medium truncate">{{ key.name }}</h3>
+            </div>
+          </div>
+          <span class="px-3 py-1 rounded-sharp bg-base-elevated text-overline text-accent ml-4 shrink-0">{{ key.provider }}</span>
+          <span class="text-caption text-text-secondary ml-6 shrink-0">{{ key.model_name }}</span>
+          <span class="text-caption text-text-tertiary font-mono ml-6 shrink-0">{{ key.api_key }}</span>
+          <div class="flex items-center gap-2 ml-6 shrink-0">
+            <div class="w-1.5 h-1.5 rounded-full" :class="key.is_active ? 'bg-success' : 'bg-text-tertiary'" />
+          </div>
+          <div class="flex items-center gap-1 ml-4 shrink-0">
+            <button
+              class="p-2 text-text-tertiary hover:text-accent transition-colors disabled:opacity-50"
+              :disabled="testingKeyId === key.id"
+              @click="handleTestKey(key.id)"
+              title="测试连通性"
+            >
+              <Loader2 v-if="testingKeyId === key.id" :size="16" class="animate-spin" />
+              <Wifi v-else :size="16" />
+            </button>
+            <button class="p-2 text-text-tertiary hover:text-error transition-colors" @click="handleDeleteKey(key.id)">
+              <Trash2 :size="16" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Access Tokens Tab ── -->
+    <section v-if="activePrimary === 'api' && activeApiSub === 'tokens'" class="px-12 pb-12">
       <div class="flex items-center justify-between mb-6">
         <p class="text-body text-text-secondary">API tokens for external access to Agent Hub</p>
         <button class="btn-gold" @click="showTokenModal = true">+ Generate Token</button>
@@ -122,25 +218,25 @@
       </div>
     </section>
 
-    <!-- API Docs Tab -->
-    <section v-if="activeTab === 'docs'" class="px-12 pb-12">
+    <!-- ── API Docs Tab ── -->
+    <section v-if="activePrimary === 'api' && activeApiSub === 'docs'" class="px-12 pb-12">
       <div class="max-w-3xl">
         <ApiDocs />
       </div>
     </section>
 
-    <!-- LLM Key Modal -->
-    <Modal :show="showLlmModal" @close="showLlmModal = false">
+    <!-- Model Key Modal (shared for chat & embedding) -->
+    <Modal :show="showKeyModal" @close="showKeyModal = false">
       <div class="p-8">
-        <h2 class="font-display text-h2 text-text-primary mb-6">Add LLM Key</h2>
+        <h2 class="font-display text-h2 text-text-primary mb-6">{{ modalKeyType === 'chat' ? 'Add Chat Model' : 'Add Embedding Model' }}</h2>
         <div class="space-y-5">
           <div>
             <label class="text-overline text-text-tertiary tracking-widest block mb-2">NAME</label>
-            <input v-model="llmForm.name" type="text" class="input-luxury w-full" placeholder="e.g. OpenAI Production" />
+            <input v-model="keyForm.name" type="text" class="input-luxury w-full" placeholder="e.g. OpenAI Production" />
           </div>
           <div>
             <label class="text-overline text-text-tertiary tracking-widest block mb-2">PROVIDER</label>
-            <select v-model="llmForm.provider" class="input-luxury w-full">
+            <select v-model="keyForm.provider" class="input-luxury w-full">
               <option value="openai">OpenAI</option>
               <option value="anthropic">Anthropic</option>
               <option value="custom">Custom (OpenAI-compatible)</option>
@@ -149,31 +245,31 @@
           <div>
             <label class="text-overline text-text-tertiary tracking-widest block mb-2">API KEY</label>
             <div class="relative">
-              <input v-model="llmForm.api_key" :type="showLlmKey ? 'text' : 'password'" class="input-luxury w-full pr-10" placeholder="sk-..." />
-              <button class="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-primary transition-colors" @click="showLlmKey = !showLlmKey">
-                <Eye v-if="!showLlmKey" :size="16" />
+              <input v-model="keyForm.api_key" :type="showKeyValue ? 'text' : 'password'" class="input-luxury w-full pr-10" placeholder="sk-..." />
+              <button class="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-primary transition-colors" @click="showKeyValue = !showKeyValue">
+                <Eye v-if="!showKeyValue" :size="16" />
                 <EyeOff v-else :size="16" />
               </button>
             </div>
           </div>
           <div>
             <label class="text-overline text-text-tertiary tracking-widest block mb-2">BASE URL (optional)</label>
-            <input v-model="llmForm.base_url" type="text" class="input-luxury w-full" placeholder="https://api.openai.com/v1" />
+            <input v-model="keyForm.base_url" type="text" class="input-luxury w-full" placeholder="https://api.openai.com/v1" />
           </div>
           <div>
             <label class="text-overline text-text-tertiary tracking-widest block mb-2">MODEL NAME</label>
-            <input v-model="llmForm.model_name" type="text" class="input-luxury w-full" placeholder="gpt-4o" />
+            <input v-model="keyForm.model_name" type="text" class="input-luxury w-full" :placeholder="modalKeyType === 'embedding' ? 'text-embedding-3-small' : 'gpt-4o'" />
           </div>
         </div>
         <div class="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-subtle">
-          <button class="text-caption text-text-secondary hover:text-text-primary transition-colors" @click="showLlmModal = false">Cancel</button>
-          <button class="btn-gold" @click="handleCreateLlmKey">Add Key</button>
+          <button class="text-caption text-text-secondary hover:text-text-primary transition-colors" @click="showKeyModal = false">Cancel</button>
+          <button class="btn-gold" @click="handleCreateKey">Add</button>
         </div>
       </div>
     </Modal>
 
     <!-- Token Modal -->
-    <Modal :show="showTokenModal" @close="showTokenModal = false">
+    <Modal :show="showTokenModal" @close="closeTokenModal">
       <div class="p-8">
         <h2 class="font-display text-h2 text-text-primary mb-6">Generate API Token</h2>
         <div class="space-y-5">
@@ -222,7 +318,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted } from "vue";
-import { KeyRound, Trash2, Eye, EyeOff, Shield, Ban, Copy, Check } from "lucide-vue-next";
+import { KeyRound, Layers, Trash2, Eye, EyeOff, Shield, Ban, Copy, Check, Wifi, Loader2 } from "lucide-vue-next";
 import { useApiKeysStore } from "@/stores/apiKeys";
 import { useAccessTokensStore } from "@/stores/accessTokens";
 import Modal from "@/components/common/Modal.vue";
@@ -231,17 +327,65 @@ import ApiDocs from "@/components/settings/ApiDocs.vue";
 const apiKeyStore = useApiKeysStore();
 const tokenStore = useAccessTokensStore();
 
-const activeTab = ref("llm");
-const tabs = [
-  { key: "llm", label: "LLM Keys" },
+// Tab state
+const activePrimary = ref("model");
+const primaryTabs = [
+  { key: "model", label: "模型配置" },
+  { key: "api", label: "API 管理" },
+];
+const activeModelSub = ref("chat");
+const modelSubTabs = [
+  { key: "chat", label: "对话模型" },
+  { key: "embedding", label: "向量模型" },
+];
+const activeApiSub = ref("tokens");
+const apiSubTabs = [
   { key: "tokens", label: "API Tokens" },
   { key: "docs", label: "API Docs" },
 ];
 
-// LLM Key
-const showLlmModal = ref(false);
-const showLlmKey = ref(false);
-const llmForm = reactive({ name: "", provider: "openai", api_key: "", base_url: "", model_name: "gpt-4o" });
+// Model Key Modal
+const showKeyModal = ref(false);
+const showKeyValue = ref(false);
+const modalKeyType = ref<"chat" | "embedding">("chat");
+const keyForm = reactive({ name: "", provider: "openai", api_key: "", base_url: "", model_name: "gpt-4o" });
+
+function openModal(type: "chat" | "embedding") {
+  modalKeyType.value = type;
+  keyForm.name = "";
+  keyForm.provider = "openai";
+  keyForm.api_key = "";
+  keyForm.base_url = "";
+  keyForm.model_name = type === "embedding" ? "text-embedding-3-small" : "gpt-4o";
+  showKeyModal.value = true;
+}
+
+async function handleCreateKey() {
+  if (!keyForm.name || !keyForm.api_key || !keyForm.model_name) return;
+  await apiKeyStore.createKey({
+    name: keyForm.name,
+    provider: keyForm.provider,
+    api_key: keyForm.api_key,
+    base_url: keyForm.base_url || undefined,
+    model_name: keyForm.model_name,
+    key_type: modalKeyType.value,
+  });
+  showKeyModal.value = false;
+}
+
+async function handleDeleteKey(id: number) {
+  if (confirm("Delete this key?")) await apiKeyStore.deleteKey(id);
+}
+
+const testingKeyId = ref<number | null>(null);
+async function handleTestKey(id: number) {
+  testingKeyId.value = id;
+  try {
+    await apiKeyStore.testKey(id);
+  } finally {
+    testingKeyId.value = null;
+  }
+}
 
 // Access Token
 const showTokenModal = ref(false);
@@ -254,24 +398,6 @@ onMounted(() => {
   apiKeyStore.fetchKeys();
   tokenStore.fetchTokens();
 });
-
-// LLM Key handlers
-async function handleCreateLlmKey() {
-  if (!llmForm.name || !llmForm.api_key || !llmForm.model_name) return;
-  await apiKeyStore.createKey({
-    name: llmForm.name,
-    provider: llmForm.provider,
-    api_key: llmForm.api_key,
-    base_url: llmForm.base_url || undefined,
-    model_name: llmForm.model_name,
-  });
-  showLlmModal.value = false;
-  Object.assign(llmForm, { name: "", provider: "openai", api_key: "", base_url: "", model_name: "gpt-4o" });
-}
-
-async function handleDeleteLlmKey(id: number) {
-  if (confirm("Delete this LLM key?")) await apiKeyStore.deleteKey(id);
-}
 
 // Token handlers
 function togglePerm(perm: string) {
